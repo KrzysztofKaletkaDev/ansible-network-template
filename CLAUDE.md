@@ -12,7 +12,8 @@ API `community.routeros`. Dwa urządzenia:
   resolwera z ad-blockingiem w VLAN-ie serwerowym z fallbackiem przez Netwatch,
   firewall z przechwyceniem DNS, blokadą DoT/DoH i segmentacją main↔servers.
 - **CRS310** — switch (RouterOS, **nie SwOS-Lite**). Lustrzana tablica VLAN,
-  porty access, trunk do RB5009. Adres zarządzania w VLAN-ie serwerowym.
+  porty access, port hybrydowy (untagged main + tagged servers, ADR-0012),
+  trunk do RB5009. Adres zarządzania w VLAN-ie serwerowym.
 
 Kontroler łączy się przez API RouterOS (`connection: local`, brak SSH do
 urządzeń dla configu). Osobne repo od warstwy usług (`ansible-homelab-template`)
@@ -149,7 +150,7 @@ lockout bez zmiany podejścia znaczy, że przyczyna nie została zrozumiana, nie
   (`routeros_qnap_native_ip`) i VM „alma" (`routeros_alma_ip`), każdy własny
   adres w VLAN-ie serwerowym. `routeros_servers_vlan_hosts` MUSI zawierać wpisy
   `qnap-native` i `alma` — `routeros_dhcp` to asserta.
-- ADR-y: `docs/adr/` (0001–0011, wszystkie `Accepted`). Każdy opisuje decyzję
+- ADR-y: `docs/adr/` (0001–0012, wszystkie `Accepted`). Każdy opisuje decyzję
   już obowiązującą w kodzie.
 
 ## Pułapki tego repo
@@ -282,7 +283,8 @@ sprzęcie i zostawiona świadomie:
   posprząta — `interface bridge port` chodzi z `handle_absent_entries: ignore`,
   więc członek z defconf zostaje członkiem na zawsze. Zostawione tak celowo;
   gdy któryś ma zacząć działać, trzeba go dopisać do jednej z list
-  `*_vlan_ports` (a nie tylko podłączyć kabel).
+  `*_vlan_ports` albo `routeros_switch_hybrid_ports` (a nie tylko podłączyć
+  kabel).
 
 ## Konwencje
 

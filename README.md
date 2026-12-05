@@ -41,6 +41,7 @@ graph TD
 
     CRS -->|access · VLAN main| MoreLAN[LAN devices]
     CRS -->|access · VLAN servers| NAS["NAS: native QTS + 'alma' VM<br/>(ad-blocking DNS resolver)"]
+    CRS -->|"hybrid · untagged main + tagged servers"| DUAL["Dual-boot mini PC<br/>Windows (untagged) / Proxmox (mgmt on VLAN 20)"]
 
     RDNS -.->|forwards to| NAS
     RDNS -.->|"netwatch fallback · no ad-blocking"| PUB([public resolvers])
@@ -61,6 +62,12 @@ graph TD
   tagged rather than untagged there is why a factory-default switch cannot be
   reached over the trunk and has to be bootstrapped on a direct cable
   (see "One-time bootstrap" below).
+- CRS310 ports come in three kinds: access `main`, access `servers`, and
+  **hybrid** — untagged `main` (PVID 1) plus tagged `servers`, for a dual-boot
+  host whose Windows side knows no VLANs and whose Proxmox side manages itself
+  on VLAN 20. Untagged traffic goes to `main`, never `servers`, so the gaming
+  OS stays out of the trusted segment
+  ([ADR-0012](docs/adr/0012-hybrid-port-for-a-dual-boot-host.md)).
 
 ---
 
@@ -120,12 +127,12 @@ graph TD
 │   ├── switches/vault.yml.example # switch secrets — a different password
 │   └── test/{vars,vault}.yml.example
 ├── docs/
-│   ├── adr/                       # Architecture Decision Records (0001–0011)
+│   ├── adr/                       # Architecture Decision Records (0001–0012)
 │   └── bootstrap/                 # chr-test-vm.sh + the one-time hardware bootstrap
 └── roles/
     ├── routeros_common/           # identity, time, account, service hardening
     ├── routeros_interfaces/       # bridge + VLAN table, PPPoE, WireGuard, MSS clamp
-    ├── routeros_switch/           # CRS310: mirrored VLAN table, access ports, trunk
+    ├── routeros_switch/           # CRS310: mirrored VLAN table, access/hybrid ports, trunk
     ├── routeros_dhcp/             # pool / server / network + reservations, both VLANs
     ├── routeros_dns/              # /ip dns forwarder + static records + Netwatch fallback
     └── routeros_firewall/         # address lists, NAT, the complete filter table
