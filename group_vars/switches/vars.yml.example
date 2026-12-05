@@ -39,4 +39,11 @@ routeros_switch_servers_vlan_ports:
   - ether5
   - ether6
   - ether7
+
+# Hybrid ports, untagged VLAN main (PVID = routeros_vlans.main.id) + tagged
+# VLAN servers. For a host that sends both, e.g. a dual-boot box whose
+# hypervisor manages itself on a tagged servers sub-interface (ADR-0012).
+# A port goes in exactly one of the three lists, never the trunk port
+# (the role asserts this).
+routeros_switch_hybrid_ports:
   - ether8
