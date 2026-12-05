@@ -2,9 +2,9 @@
 # ==============================================================================
 # ROLE: routeros_switch (roles/routeros_switch/tasks/main.yml)
 # The CRS310's data plane: a bridge with VLAN filtering whose VLAN table mirrors
-# the RB5009's (main id 1, servers id 20), per-port access PVIDs, the tagged
-# trunk back to the edge router, and the switch's own management address on the
-# server VLAN.
+# the RB5009's (main id 1, servers id 20), per-port access PVIDs, hybrid ports
+# (untagged main + tagged servers, ADR-0012), the tagged trunk back to the edge
+# router, and the switch's own management address on the server VLAN.
 #
 # routeros_common runs on this host too (site.yml, no device-class guard) — it
 # handles identity, time, the account and service hardening. This role is only
@@ -17,6 +17,32 @@
 #   - the first hardware run happens with the switch cabled straight to a laptop,
 #     NOT over the trunk (the trunk is tagged-only) — see docs/bootstrap/README.md.
 # ==============================================================================
+
+- name: Sprawdź, że każdy port switcha ma dokładnie jedną rolę
+  # Runs before the dead man's switch is armed: a bad port layout fails here,
+  # with nothing on the device touched. A port in two lists would get two
+  # conflicting PVIDs (the last loop wins) and land in two VLAN rows at once.
+  # Duplicates inside a single list are caught too.
+  ansible.builtin.assert:
+    that:
+      - _routeros_switch_all_ports | length == _routeros_switch_all_ports | unique | length
+    fail_msg: >-
+      A port may be in only one of routeros_switch_main_vlan_ports,
+      routeros_switch_servers_vlan_ports and routeros_switch_hybrid_ports, and
+      none of them may be routeros_switch_trunk_port. Listed more than once:
+      {{ _routeros_switch_dup_ports }}
+    quiet: true
+  vars:
+    _routeros_switch_all_ports: >-
+      {{ routeros_switch_main_vlan_ports
+         + routeros_switch_servers_vlan_ports
+         + routeros_switch_hybrid_ports
+         + [routeros_switch_trunk_port] }}
+    _routeros_switch_dup_ports: >-
+      {% for p in _routeros_switch_all_ports | unique
+         if _routeros_switch_all_ports | select('equalto', p) | list | length > 1 -%}
+      {{ p }}{{ ', ' if not loop.last }}
+      {%- endfor %}
 
 - name: Uzbrój dead man's switch przed zmianą VLAN na switchu (mechanizm A)
   ansible.builtin.include_role:
@@ -53,6 +79,18 @@
         pvid: "{{ routeros_vlans.servers.id }}"
   loop: "{{ routeros_switch_servers_vlan_ports }}"
 
+- name: Ustaw PVID portów hybrydowych (untagged main, tagged servers)
+  # Untagged frames land in VLAN main; tagged VLAN servers is accepted through
+  # the port's 'tagged' membership in the VLAN table below (ADR-0012). PVID main,
+  # not servers: whatever on the host does not tag must not reach the server VLAN.
+  community.routeros.api_modify:
+    path: interface bridge port
+    data:
+      - bridge: "{{ routeros_switch_bridge }}"
+        interface: "{{ item }}"
+        pvid: "{{ routeros_vlans.main.id }}"
+  loop: "{{ routeros_switch_hybrid_ports }}"
+
 - name: Dodaj port trunku (tylko tagged) do mostka switcha
   # No access PVID — this port carries only tagged frames, to the RB5009.
   community.routeros.api_modify:
@@ -77,18 +115,27 @@
   # (untagged CPU path), while this switch has no address on VLAN main, so its
   # bridge is absent from that row entirely. Everything else about the two
   # tables still mirrors, task order around vlan-filtering included.
+  #
+  # Hybrid ports (ADR-0012) are untagged in the main row and tagged in the
+  # servers row. They change which physical ports sit in each row, not where
+  # the CPU attaches, so the bridge stays out of the main row (ADR-0010 case 3).
+  # Lists are concatenated BEFORE join, so an empty list adds no empty element
+  # and no stray comma. The values are compared as plain strings against what
+  # the API returns, so order matters: ether ports first, the bridge last.
   community.routeros.api_modify:
     path: interface bridge vlan
     handle_absent_entries: remove
     data:
       - bridge: "{{ routeros_switch_bridge }}"
         vlan-ids: "{{ routeros_vlans.main.id }}"
-        untagged: "{{ routeros_switch_main_vlan_ports | join(',') }}"
+        untagged: "{{ (routeros_switch_main_vlan_ports + routeros_switch_hybrid_ports) | join(',') }}"
         tagged: "{{ routeros_switch_trunk_port }}"
       - bridge: "{{ routeros_switch_bridge }}"
         vlan-ids: "{{ routeros_vlans.servers.id }}"
         untagged: "{{ routeros_switch_servers_vlan_ports | join(',') }}"
-        tagged: "{{ [routeros_switch_trunk_port, routeros_switch_bridge] | join(',') }}"
+        tagged: >-
+          {{ ([routeros_switch_trunk_port] + routeros_switch_hybrid_ports
+              + [routeros_switch_bridge]) | join(',') }}
 
 # --- management address on the server VLAN ------------------------------
 

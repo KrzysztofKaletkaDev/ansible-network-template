@@ -9,6 +9,13 @@ this host as well and covers identity, time, the account and service hardening.
   (id 20) untagged on `routeros_switch_servers_vlan_ports`, both tagged on the
   trunk; the bridge itself tagged on `servers` (it carries the mgmt address)
 - per-port access PVIDs from the two `*_vlan_ports` lists
+- hybrid ports (`routeros_switch_hybrid_ports`): untagged `main` with
+  PVID = `routeros_vlans.main.id`, plus tagged `servers` — for a host that sends
+  both, such as a dual-boot box whose hypervisor manages itself on a tagged VLAN
+  20 sub-interface ([ADR-0012](../../docs/adr/0012-hybrid-port-for-a-dual-boot-host.md))
+- a start-of-role assert: each port is in at most one of the main / servers /
+  hybrid lists and none of them is the trunk port — checked before the dead
+  man's switch is armed, so a bad layout touches nothing on the device
 - the tagged trunk port (`routeros_switch_trunk_port`) back to the RB5009 —
   added on its own, never through the access-port loops
 - the switch's management address (`routeros_switch_mgmt_address`) on the
@@ -31,6 +38,23 @@ unreachable over the trunk. Bootstrap it directly:
 4. From then on Ansible manages it over the trunk.
 
 See `docs/bootstrap/README.md`.
+
+## Port kinds
+
+| Kind | Variable | PVID | VLAN `main` (id 1) | VLAN `servers` (id 20) |
+|---|---|---|---|---|
+| access, main | `routeros_switch_main_vlan_ports` | 1 | untagged | — |
+| access, servers | `routeros_switch_servers_vlan_ports` | 20 | — | untagged |
+| hybrid | `routeros_switch_hybrid_ports` | 1 | untagged | tagged |
+| trunk | `routeros_switch_trunk_port` | — (not set) | tagged | tagged |
+| the bridge (CPU) | `routeros_switch_bridge` | — | absent (ADR-0010 case 3) | tagged |
+
+A hybrid port sends anything untagged to `main`. On a Proxmox host that means
+a VM with no VLAN tag set lands in `main`, not `servers` (ADR-0012).
+
+Moving a port from one list to another leaves nothing behind on the VLAN table
+(that task uses `handle_absent_entries: remove`); the `bridge port` entry simply
+gets the new PVID.
 
 ## Lockout notes
 
@@ -57,6 +81,7 @@ fails with `undefined variable`:
 - `routeros_switch_mgmt_address`
 - `routeros_switch_trunk_port`
 - `routeros_switch_main_vlan_ports` / `routeros_switch_servers_vlan_ports`
+- `routeros_switch_hybrid_ports` (`[]` if the rehearsal has no hybrid port)
 
 Set the port lists and trunk to match the CHR VM's NIC count.
 
