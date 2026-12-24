@@ -42,3 +42,5 @@ vault_routeros_wg_peers:
     public_key: "PEER_PUBLIC_KEY_CHANGE_ME"
   phone-spare:
     public_key: "PEER_PUBLIC_KEY_CHANGE_ME"
+  guest-tv:
+    public_key: "PEER_PUBLIC_KEY_CHANGE_ME"

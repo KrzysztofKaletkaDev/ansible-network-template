@@ -114,6 +114,7 @@ routeros_wg_peers:
   - {name: tablet, allowed_address: "10.100.0.3/32"}
   - {name: laptop, allowed_address: "10.100.0.4/32"}
   - {name: phone-spare, allowed_address: "10.100.0.5/32"}
+  - {name: guest-tv, allowed_address: "10.100.0.6/32"}
 
 
 # --- VLAN segmentation (shared: edge + switch) -----------------------------
@@ -202,6 +203,7 @@ routeros_dhcp_lease_time: "1d"
 routeros_dhcp_leases:
   - {name: example-nas, mac: "AA:BB:CC:DD:EE:20", ip: "10.0.0.20"}
   - {name: example-printer, mac: "AA:BB:CC:DD:EE:21", ip: "10.0.0.21"}
+  - {name: example-stream-host, mac: "AA:BB:CC:DD:EE:22", ip: "10.0.0.22"}
 
 
 # --- routeros_dns (edge only) ------------------------------------------------
@@ -239,6 +241,8 @@ routeros_dns_static:
 #   dns-nat-exempt     - hosts NOT redirected on :53 (the ad-blocker itself)
 #   qnap-native-access - who may reach the native NAS on :443 across the segment
 #   wg-trusted         - WireGuard peers with unrestricted server-VLAN access
+#   wg-guests          - WireGuard peers limited to the game-streaming host
+#                        (ADR-0013)
 routeros_firewall_address_lists:
   doh-resolvers:
     - "1.1.1.1"
@@ -258,3 +262,9 @@ routeros_firewall_address_lists:
   wg-trusted:
     - "10.100.0.2"
     - "10.100.0.4"
+  wg-guests:
+    - "10.100.0.6"
+
+# The game-streaming host (Sunshine) on VLAN main - the only address a wg-guests
+# peer may reach (ADR-0013). Must match its reservation in routeros_dhcp_leases.
+routeros_stream_host_ip: "10.0.0.22"

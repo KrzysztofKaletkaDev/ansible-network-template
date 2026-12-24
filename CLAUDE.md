@@ -150,7 +150,7 @@ lockout bez zmiany podejścia znaczy, że przyczyna nie została zrozumiana, nie
   (`routeros_qnap_native_ip`) i VM „alma" (`routeros_alma_ip`), każdy własny
   adres w VLAN-ie serwerowym. `routeros_servers_vlan_hosts` MUSI zawierać wpisy
   `qnap-native` i `alma` — `routeros_dhcp` to asserta.
-- ADR-y: `docs/adr/` (0001–0012, wszystkie `Accepted`). Każdy opisuje decyzję
+- ADR-y: `docs/adr/` (0001–0013, wszystkie `Accepted`). Każdy opisuje decyzję
   już obowiązującą w kodzie.
 
 ## Pułapki tego repo
@@ -240,6 +240,8 @@ lockout bez zmiany podejścia znaczy, że przyczyna nie została zrozumiana, nie
   ograniczeń, bo QVR Pro na QNAP-ie łączy się wychodząco do kamer na VLAN main.
   Skompromitowany serwer ma pełny zasięg do main-LAN — zaakceptowane. Nie
   zawężać do RTSP/kamer bez pytania.
+- **Nowy peer gościa musi trafić jednocześnie do `routeros_wg_peers`
+  i `wg-guests`**, bo brak na liście oznacza pełny dostęp do LAN (ADR-0013).
 - **Import klucza SSH konta zarządzającego to krok bootstrap** (plikowy
   `/user/ssh-keys/import`, nie przez API) — `routeros_common` go nie wgrywa.
 - **Wyjątek adresowy kiosku ściany kamer stoi na dwóch niezmiennikach TEGO
