@@ -22,3 +22,4 @@ decision is known but lands with a role not yet written.
 | [0010](0010-bridge-vlan-membership-follows-the-l3-attachment-point.md) | Bridge VLAN membership follows the L3 attachment point | Accepted |
 | [0011](0011-go2rtc-webrtc-udp-exception.md) | A UDP 8555 exception in the segment boundary for go2rtc WebRTC | Accepted |
 | [0012](0012-hybrid-port-for-a-dual-boot-host.md) | A hybrid port on the CRS310 for a dual-boot host | Accepted |
+| [0013](0013-restricted-wireguard-guest-peers.md) | Restricted WireGuard guest peers | Accepted |

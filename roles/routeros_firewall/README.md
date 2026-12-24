@@ -2,13 +2,14 @@
 
 The LAN firewall. Runs only where `routeros_device_class == 'edge'`. Implements
 **ADR-0004** (DNS interception / anti-DoH-DoT), **ADR-0006** (main ↔ servers
-segmentation), **ADR-0008** (the QNAP as two endpoints) and **ADR-0011** (UDP
-8555 to alma for go2rtc WebRTC).
+segmentation), **ADR-0008** (the QNAP as two endpoints), **ADR-0011** (UDP
+8555 to alma for go2rtc WebRTC) and **ADR-0013** (WireGuard guest peers limited
+to the game-streaming host).
 
 - `ip firewall address-list` — the lists in `routeros_firewall_address_lists`
   (`doh-resolvers`, `doh-exempt`, `dns-nat-exempt`, `qnap-native-access`,
-  `wg-trusted`). `handle_absent_entries: remove` is `restrict`ed to exactly
-  those list names.
+  `wg-trusted`, `wg-guests`). `handle_absent_entries: remove` is `restrict`ed
+  to exactly those list names.
 - `ip firewall nat` — `redirect` plaintext `:53` from the LAN to the router's
   own resolver (not `dst-nat` to a host — avoids the hairpin case), plus
   `masquerade` on the PPPoE uplink.
@@ -63,9 +64,14 @@ Then test **intent**, not rule presence, from a second VM on the CHR LAN:
   (SERVERS → LAN unrestricted); `client → server` is dropped;
 - `client (VLAN main) → routeros_alma_ip` UDP `:8555` passes; UDP to another
   port on alma, or `:8555` to another server-VLAN host, is dropped;
+- from a WireGuard peer in `wg-guests`: `guest → routeros_stream_host_ip:47984`
+  passes; `guest →` the same host on `:3389` and `:47990`, `guest → router`,
+  `guest → routeros_alma_ip:443` and `guest → internet` are all dropped;
 - `/ip firewall filter print` — confirm the **order**, not just the set: every
   `fwd accept … alma` / `native QTS` / `wg-trusted` / `control node` rule sits
-  above `fwd drop LAN to SERVERS`.
+  above `fwd drop LAN to SERVERS`, and the `wg-guests` rules sit above every
+  `accept` for the LAN (`in from LAN` in the input chain; `web to alma`,
+  `LAN to WAN` and `wg0 to bridge` in the forward chain).
 - hairpin: a VM on the server VLAN with a hardcoded external resolver still
   resolves (the `redirect` should make this work without an extra `srcnat`).
 

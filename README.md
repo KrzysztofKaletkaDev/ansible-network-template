@@ -127,7 +127,7 @@ graph TD
 │   ├── switches/vault.yml.example # switch secrets — a different password
 │   └── test/{vars,vault}.yml.example
 ├── docs/
-│   ├── adr/                       # Architecture Decision Records (0001–0012)
+│   ├── adr/                       # Architecture Decision Records (0001–0013)
 │   └── bootstrap/                 # chr-test-vm.sh + the one-time hardware bootstrap
 └── roles/
     ├── routeros_common/           # identity, time, account, service hardening

@@ -113,6 +113,9 @@
       # ----- chain input -----
       - {chain: input, action: accept, connection-state: "established,related", comment: "ansible: in est/rel"}
       - {chain: input, action: drop, connection-state: invalid, comment: "ansible: in invalid"}
+      # Guest WireGuard peers get nothing on the router itself. Must sit above
+      # "in from LAN": wg0 is in the LAN list, so that accept would match them.
+      - {chain: input, action: drop, src-address-list: wg-guests, comment: "ansible: in drop wg-guests"}
       - {chain: input, action: accept, protocol: icmp, comment: "ansible: in icmp"}
       - {chain: input, action: accept, in-interface-list: LAN, comment: "ansible: in from LAN"}
       - {chain: input, action: accept, in-interface-list: WAN, protocol: udp,
@@ -123,6 +126,19 @@
          comment: "ansible: fwd fasttrack"}
       - {chain: forward, action: accept, connection-state: "established,related", comment: "ansible: fwd est/rel"}
       - {chain: forward, action: drop, connection-state: invalid, comment: "ansible: fwd invalid"}
+      # Guest WireGuard peers: Sunshine/Moonlight to the streaming host, then a
+      # drop. Must stay above every LAN accept below (web to alma, LAN to WAN,
+      # wg0 to bridge), all of which would match a wg0 peer. ADR-0013.
+      # 47990/tcp (the Sunshine web UI) is deliberately absent.
+      - {chain: forward, action: accept, in-interface: "{{ routeros_wg_interface }}",
+         out-interface: "{{ routeros_lan_bridge }}", src-address-list: wg-guests,
+         dst-address: "{{ routeros_stream_host_ip }}", protocol: tcp, dst-port: "47984,47989,48010",
+         comment: "ansible: fwd accept wg-guests stream tcp"}
+      - {chain: forward, action: accept, in-interface: "{{ routeros_wg_interface }}",
+         out-interface: "{{ routeros_lan_bridge }}", src-address-list: wg-guests,
+         dst-address: "{{ routeros_stream_host_ip }}", protocol: udp, dst-port: "47998-48000",
+         comment: "ansible: fwd accept wg-guests stream udp"}
+      - {chain: forward, action: drop, src-address-list: wg-guests, comment: "ansible: fwd drop wg-guests"}
       # anti-DoH: block :443 to known DoH resolvers from the LAN (the ad-blocker
       # is exempt — it uses DoH upstream). ADR-0004.
       - {chain: forward, action: drop, in-interface-list: LAN, protocol: tcp, dst-port: "443",
